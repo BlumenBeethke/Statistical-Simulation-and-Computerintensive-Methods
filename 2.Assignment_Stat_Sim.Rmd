@@ -9,7 +9,7 @@ echo: TRUE
 toc: true
 ---
 
-## Exercise 1 — Your own linear congruential generator
+# Exercise 1 — Your own linear congruential generator
 
 In this exercise the techniques of the linear congruential generator (LCG), which produces integers:
 
@@ -36,19 +36,21 @@ lcg <- function(n, seed, a, c, m) {
   x / m
 }
 
-lcg(5, seed = 5, a = 15, c = 3, m = 4)
+lcg(5, 5, 15, 3, 4)
 ```
 
-## R stores numbers as double-precision floating point numbers, which represent integers exactly only up to 253. Which intermediate quantity in your function must stay below this bound? Check that it does for every parameter choice used in this assignment. What would go wrong otherwise?
+## R stores numbers as double-precision floating point numbers, which represent integers exactly only up to $2^{53}$. Which intermediate quantity in your function must stay below this bound? Check that it does for every parameter choice used in this assignment. What would go wrong otherwise?
 
 The intermediate quantity that must stay below $2^{53}$ is the term before the modulo operation,
 $$ a X_{i-1} + c. $$
-If the product exceeds $2^{53}$, double precision can no longer represent every integer. above $2^{53}$ only every second integer is exact, above $2^{54}$ only every fourth, and so on. 
-The product is rounded, the low-order bits that decide the remainder are lost, and `%%` returns a wrong value (or R warns of a loss of accuracy in the modulus). 
-The sequence then no longer follows the recursion, and properties such as the period are destroyed. 
-In that case one would need exact integer arithmetic, for example the package `gmp`, or a method that avoids the large product such as Schrage's method.
+If the product exceeds $2^{53}$, the product is rounded and `%%` returns a wrong value or R warns of a loss of accuracy in the modulus. 
+The sequence then no longer follows the recursion and properties such as the period are destroyed. 
+
+We check this for all parameter choices used in this assignment, including those from the later tasks and see that all values are well below $2^{53}$, so `lcg()` computes exactly for all parameters.
 
 ## Write a function lcg_period(seed, a, c, m) that iterates the recursion until a state repeats and returns the period, i.e. the length of the repeating cycle. Use it for four parameters sets given in exercise. Which generators attain the largest possible period? Why can the period of an LCG never exceed m? Does the repeating cycle always contain the seed?
+
+We define `lcg_period()`, so it stores the step at which each state first occurs. When a state appears a second time, the difference between the two step numbers is the length of the cycle. Finally we take the Difference between the two visits and gain the length of the period:
 
 ```{r lcg_period}
 lcg_period <- function(seed, a, c, m) {
@@ -66,27 +68,28 @@ lcg_period <- function(seed, a, c, m) {
   i - seen[x + 1]
 }
 
-# Output of four parameters sets
-lcg_period(3, 4, 1, 9) 
-lcg_period(3, 3, 1, 9)    
-lcg_period(3, 2, 0, 9)    
+# Output of four parameters sets with respectively output of "lcg * m"
+lcg_period(3, 4, 1, 9)
+lcg(10, 3, 4, 1, 9) * 9
+lcg_period(3, 3, 1, 9) 
+lcg(10, 3, 3, 1, 9) * 9
+lcg_period(3, 2, 0, 9)
+lcg(10, 3, 2, 0, 9) * 9
 lcg_period(1, 5, 1, 16) 
+lcg(17, 1, 5, 1, 16) * 16
 ```
 
-`lcg_period()` stores the step at which each state first occurs. When a state appears a second time, the difference between the two step numbers is the length of the cycle. A possible lead-in before the cycle is not counted.
+The periods are $9$, $1$, $2$ and $16$ for the four parameter sets listed from top to bottom. The largest possible period is $m$ and it is reached by the generators $(a, c, m) = (4, 1, 9)$ and $(5, 1, 16)$. Both satisfy the conditions of Hull and Dobell: $c$ and $m$ are coprime, $a - 1$ is divisible by every prime factor of $m$, and by 4 if $m$ is divisible by 4. The generator $(3, 1, 9)$ fails them because $a - 1 = 2$ is not divisible by 3, and $(2, 0, 9)$ fails because $c = 0$.
 
-The periods are 9, 1, 2 and 16. The largest possible period is $m$, and it is reached by the generators $(a, c, m) = (4, 1, 9)$ and $(5, 1, 16)$. Both satisfy the conditions of Hull and Dobell: $c$ and $m$ are coprime, $a - 1$ is divisible by every prime factor of $m$, and by 4 if $m$ is divisible by 4. The generator $(3, 1, 9)$ fails them because $a - 1 = 2$ is not divisible by 3, and $(2, 0, 9)$ fails because $c = 0$.
+The period can never exceed $m$ because the state $X_i$ simply only can take $m$ values $0, \dots, m - 1$. The next state depends only on the current one, so after at most $m$ steps a state must repeat and from then on the sequence runs through the same states again.
 
-The period can never exceed $m$ because the state $X_i$ takes only the $m$ values $0, \dots, m - 1$. The next state depends only on the current one, so after at most $m$ steps a state must repeat, and from then on the sequence runs through the same states again.
-
-The repeating cycle does not always contain the seed. For $(3, 1, 9)$ with $X_0 = 3$ the sequence is $3, 1, 4, 4, 4, \dots$: the cycle consists of the state 4 alone, and the seed lies in the lead-in. This happens when $a$ and $m$ are not coprime, since then different states can lead to the same successor. If $\gcd(a, m) = 1$, as for $(4, 1, 9)$, $(2, 0, 9)$ and $(5, 1, 16)$, the map is invertible, every state has exactly one predecessor, and the seed always belongs to the cycle.
+The repeating cycle does not always have to contain the seed. For $(3, 1, 9)$ with $X_0 = 3$ the sequence is $3, 1, 4, 4, 4, \dots$. It reaches the value $4$ and stays there, so the cycle does not contain the seed value $3$, which is visited only once at the start.
 
 ## Generate n = 1000 numbers with each generator and a sample of the same length using `runif()`. Report the seeds you use. 
 
-We generate $n = 1000$ numbers with each generator and with `runif()`. The first generator uses $a = 69069$, $c = 23606797$, $m = 2^{32}$, the second $a = 5$, $c = 1$, $m = 16$. As a third generator we choose $a = 41$, $c = 3$, $m = 1024$. Here $c$ is odd and $a - 1 = 40$ is divisible by 4, so by the conditions of Hull and Dobell the period is the full $m = 1024$, which is longer than the sample. 
-All products $a X_{i-1} + c$ stay far below $2^{53}$ (the largest one, for the first generator, is about $3 \cdot 10^{14}$).
-
-The seeds are $X_0 = 123$ for the first generator, $X_0 = 1$ for the second, $X_0 = 7$ for the third, and `set.seed(42)` for `runif()`.
+We generate $n = 1000$ numbers with each generator and with `runif()`. The first generator uses $a = 69069$, $c = 23606797$, $m = 2^{32}$, the second $a = 5$, $c = 1$, $m = 16$. As a third generator we choose $a = 41$, $c = 3$, $m = 1024$.
+The seeds are $X_0 = 1$ for all three generators and `set.seed(42)` for `runif()`.
+Additionally we generate all outputs and their `lcg_period` value for further analysis:
 
 ```{r generators}
 # Set seed 42
@@ -96,43 +99,85 @@ n <- 1000
 seed <- 1
 
 # Generate 1000 random samples with lcg
-U_lcg1 <- lcg(n, seed = 1, a = 69069, c = 23606797, m = 2^32)
-U_lcg2 <- lcg(n, seed = 1, a = 5, c = 1, m = 16)
-U_lcg3 <- lcg(n, seed = 1, a = 41, c = 3, m = 1024)
+U_lcg1 <- lcg(n, 1, 69069, 23606797, 2^32)
+U_lcg2 <- lcg(n, 1, 5, 1, 16)
+U_lcg3 <- lcg(n, 1, 41, 3, 1024)
 
 # Generate 1000 random smaples with runif
 U_runif <- runif(n)
+
+# Output
+U_lcg1
+# Too big R error: vector memory limit of 16.0 Gb reached, see mem.maxVSize()
+# lcg_period(1, 69069, 23606797, 2^32)
+U_lcg2
+lcg_period(1, 5, 1, 16) # 16
+U_lcg3
+lcg_period(1, 41, 3, 1024)
+U_runif
 ```
 
+All terms $a X_{i-1} + c$ stay well below $2^{53}$ for these parameters. The largest value is from the first generator with about $3 \cdot 10^{14}$, so `lcg()` computes exactly.
 
-## For each of the four samples, make a histogram and a plot of successive pairs (Ui, Ui+1). What do you observe? Which of the two diagnostics reveals the weaknesses of a poor generator, and which can hide them?
+## For each of the four samples, make a histogram and a plot of successive pairs $(U_{i}, U_{i+1})$. What do you observe? Which of the two diagnostics reveals the weaknesses of a poor generator, and which can hide them?
 
-```{r diagnostics}
-samples <- list(
-  "LCG 1" = U_lcg1,
-  "LCG 2" = U_lcg2,
-  "LCG 3" = U_lcg3,
-  "runif" = U_runif
-)
+For each of the four samples (three LCGs and `runif()`) we make a histogram and a plot of the successive pairs $(U_i, U_{i+1})$. We then compare what the two diagnostics show and ask which of them reveals the weaknesses of a poor generator and which can hide them.
 
-par(mfrow = c(2, 4))
+We collect the four samples of length $n = 1000$ from the previous task in one list, so that the same code can be applied to each of them.
 
-# Histograms
-for (nm in names(samples)) {
-  hist(samples[[nm]], main = nm, xlab = "U")
-}
-
-# Successive pairs (U_i, U_i+1)
-for (nm in names(samples)) {
-  u <- samples[[nm]]
-  plot(u[-length(u)], u[-1], pch = 20, main = nm, xlab = "U_i", ylab = "U_i+1")
-}
-
-par(mfrow = c(1, 1))
+```{r samples_list}
+samples <- list("LCG 1" = U_lcg1, "LCG 2" = U_lcg2,
+                "LCG 3" = U_lcg3, "runif" = U_runif)
 ```
 
+The histogram shows how the values are distributed over $(0,1)$. We expect it to be roughly flat for LCG 1, LCG 3 and `runif()`, with some random fluctuations. 
+LCG 2 takes only 16 different values, so its histogram can look uneven because the values fall unevenly into all bins.
 
-## Exercise 2 — RANDU: a generator that fails in three dimensions
+```{r histograms}
+hist(U_lcg1, main = "Histogram: LCG 1", xlab = "U")
+hist(U_lcg2, main = "Histogram: LCG 2", xlab = "U")
+hist(U_lcg3, main = "Histogram: LCG 3", xlab = "U")
+hist(U_runif, main = "Histogram: runif", xlab = "U")
+```
+
+The histograms of LCG 1 and `runif()` spread around the expected 100 per bin with values around 88 to 110 for LCG 1 and 84 to 111 for `runif()`. 
+The histogram of LCG 2 is not flat. Its bars alternate between about 125 and about 62. This occurrence can be explained since the `lcg_period()` of LCG 2 is 16, so the generator only adopts 16 different values and the ten bins contain either two or one of these values. 
+The histogram of LCG 3 is almost perfectly flat, with all bars between 98 and 102. LCG 3 has period 1024, so it takes each of its 1024 possible values exactly once before repeating. In 1000 steps no value appears twice and every bin contains almost exactly 100 values.
+So the histograms alone already show that LCG 2 is not a good generator, but they cannot tell LCG 3 apart from a good one.
+
+```{r successive_pairs}
+u <- U_lcg1
+plot(u[-length(u)], u[-1], pch = 20, main = "Successive pairs: LCG 1",
+     xlab = "U_i", ylab = "U_i+1")
+u <- U_lcg2
+plot(u[-length(u)], u[-1], pch = 20, main = "Successive pairs: LCG 2",
+     xlab = "U_i", ylab = "U_i+1")
+u <- U_lcg3
+plot(u[-length(u)], u[-1], pch = 20, main = "Successive pairs: LCG 3",
+     xlab = "U_i", ylab = "U_i+1")
+u <- U_runif
+plot(u[-length(u)], u[-1], pch = 20, main = "Successive pairs: runif",
+     xlab = "U_i", ylab = "U_i+1")
+```
+
+The plots of successive pairs look very different. For LCG 1 and `runif()`, the points fill the unit square without any visible pattern.
+LCG 2 shows only 16 points. Each value U_i has exactly one possible successor, so the pairs repeat the same 16 points over and over. The generator has period 16 and the plot shows this directly.
+LCG 3 shows a regular lattice. The points lie on parallel, slightly tilted rows and cover the square in an even grid, with only a few small gaps. A random sample does not look like this. The generator visits almost all of its 1024 states, but successive values are tightly linked.
+
+The two diagnostics answer different questions. The histogram shows only the marginal distribution of the values, so it can look fine even though the numbers are not independent. This is the case for LCG 3, whose histogram is flatter than that of `runif()`. 
+The plot of successive pairs shows how a value depends on its predecessor. It reveals the weaknesses of LCG 2 and LCG 3, which the histogram either shows only partly (LCG 2) or hides completely (LCG 3).
+
+In conclusion, the histograms cannot separate good from poor generators, because they only show the marginal distribution and ignore the order of the numbers. The plot of successive pairs reveals the weaknesses, since it shows the dependence between consecutive values.
+
+## Is a long period sufficient for a good generator? Use your results to explain.
+
+No, a long period is necessary but not sufficient. A short period, like the 16 of the generator with $m = 16$, makes the numbers repeat after a few steps, so it clearly is not a good generator. A long period says nothing about how the random numbers are arranged.
+
+LCG 3 shows this. Its period is 1024 and its histogram is even flatter than that of `runif()`.
+A good generator therefore needs more than a long period. Consecutive values must behave as if independent and tuples of them must fill the unit square or cube evenly.
+Plots of successive pairs and triples are a simple way to check this.
+
+# Exercise 2 — RANDU: a generator that fails in three dimensions
 
 R contains the data set randu, which consists of 400 triples of consecutive numbers produced by a widely used historical generator.
 
@@ -187,9 +232,9 @@ plot3S <- function(rsample) {
 
 As a reference, we draw 100 numbers with R's built-in generator `runif()` and plot the consecutive triples with `plot3S()`.
 
-<!--```{r plot3S_runif, eval = FALSE}
+```{r plot3S_runif, eval = FALSE}
 plot3S(runif(100))
-```-->
+```
 
 The point cloud from `runif(100)` is scattered irregularly through the unit cube. Rotating the plot, we see no lines, planes or stripes, only a few small gaps and clusters, which is what we expect from so few points. In three dimensions the numbers from `runif()` therefore look like good pseudo-random numbers.
 
@@ -219,31 +264,87 @@ plot3d(randu$x, randu$y, randu$z, size = 3)
 
 We observe that the point cloud for `runif()` fills the unit cube evenly from every angle. For our LCG with $a = 65539$, $c = 0$ and $m = 2^{31}$, the triples lie on a small number of parallel planes. Seen from the front the cloud looks random, but when we rotate it until we look along the planes, we see clear stripes with large empty gaps in between. The triples in `randu` show the same structure, only less clearly because there are just 400 points. The generator therefore passes the one- and two-dimensional checks but fails in three dimensions.
 
+## RANDU satisfies $X_{i+2} \equiv 6X_{i+1} - 9X_i \pmod{2^{31}}$
 
+RANDU is $X_{i+1} = a X_i \bmod 2^{31}$ with $a = 65539 = 2^{16} + 3$. Applying the recursion twice gives $X_{i+2} \equiv a^2 X_i \pmod{2^{31}}$. We compute
 
-For RANDU we have $a = 65539 = 2^{16} + 3$, $c = 0$ and $m = 2^{31}$, so $X_{i+1} \equiv a X_i$ and $X_{i+2} \equiv a^2 X_i \pmod{2^{31}}$.
+$$a^2 = (2^{16} + 3)^2 = 2^{32} + 6 \cdot 2^{16} + 9.$$
 
-Squaring the multiplier gives
-$$ a^2 = (2^{16} + 3)^2 = 2^{32} + 6 \cdot 2^{16} + 9. $$
-Since $2^{32} = 2 \cdot 2^{31} \equiv 0 \pmod{2^{31}}$, this reduces to
-$$ a^2 \equiv 6 \cdot 2^{16} + 9 = 393225 \pmod{2^{31}}. $$
-On the other hand, $6a - 9 = 6 \cdot 2^{16} + 18 - 9 = 6 \cdot 2^{16} + 9$, so
-$$ a^2 \equiv 6a - 9 \pmod{2^{31}}. $$
-
+Since $2^{32} = 2 \cdot 2^{31}$, this gives $a^2 \equiv 6 \cdot 2^{16} + 9 \pmod{2^{31}}$. On the other hand, $6a - 9 = 6 \cdot 2^{16} + 18 - 9 = 6 \cdot 2^{16} + 9$, so $a^2 \equiv 6a - 9 \pmod{2^{31}}$. 
 Therefore
-$$ X_{i+2} \equiv a^2 X_i \equiv (6a - 9) X_i = 6 a X_i - 9 X_i \equiv 6 X_{i+1} - 9 X_i \pmod{2^{31}}. $$
 
-We check this numerically below.
+$$ X_{i+2} \equiv a^2 X_i \equiv (6a - 9) X_i = 6\,(a X_i) - 9 X_i \equiv 6 X_{i+1} - 9 X_i \pmod{2^{31}}. $$
 
-```{r randu_check}
-a <- 65539
-m <- 2^31
-a^2 %% m
-(6 * a - 9) %% m
+
+## The integer values $W_i$
+
+From $X_{i+2} \equiv 6X_{i+1} - 9X_i \pmod{2^{31}}$ it follows that $9X_i - 6X_{i+1} + X_{i+2}$ is a multiple of $2^{31}$. Dividing by $m = 2^{31}$ gives that
+
+$$W_i = 9U_i - 6U_{i+1} + U_{i+2}$$
+
+is always an integer. Since $U_i \in [0, 1)$, we have $-6 < W_i < 10$, so $W_i$ can only take the 15 values $-5, -4, \dots, 9$.
+
+We compute $W_i$ for the RANDU sample `U_lcg`, for the `runif()` sample `U_runif` and for the triples $(x, y, z)$ in the data set `randu`:
+
+```{r w_values}
+w_fun <- function(u) {
+  n <- length(u)
+  9 * u[1:(n - 2)] - 6 * u[2:(n - 1)] + u[3:n]
+}
+
+W_lcg <- w_fun(U_lcg)
+W_runif <- w_fun(U_runif)
+W_randu <- 9 * randu$x - 6 * randu$y + randu$z
+
+head(W_lcg)
+head(W_runif)
+head(W_randu)
 ```
 
+The values of the RANDU sample are integers up to floating-point error. The values for the `randu` data are only close to integers, because the data are rounded to six digits. For the `runif()` sample there is no reason for integer values:
 
-## Exercise 3 — Inverse transformation: from exponential to Pareto
+```{r w_check}
+max(abs(W_lcg - round(W_lcg)))
+max(abs(W_randu - round(W_randu)))
+mean(abs(W_runif - round(W_runif)) < 1e-6)
+```
+
+We tabulate how often each integer occurs for the RANDU sample and for the `randu` data (rounded to the nearest integer):
+
+```{r w_table}
+w_int <- -5:9
+data.frame(
+  W = w_int,
+  RANDU_sample = as.vector(table(factor(round(W_lcg), levels = w_int))),
+  randu_data = as.vector(table(factor(round(W_randu), levels = w_int)))
+)
+```
+
+For the RANDU sample the deviation from an integer is about $10^{-15}$, and for the `randu` data it is below $10^{-5}$, which is the size of the rounding error. Only the 15 integers from $-5$ to $9$ occur, and the extreme values $-5$ and $9$ are rare. In the `runif()` sample, a share of X.XXXX of the values lies within $10^{-6}$ of an integer, so $W_i$ is not an integer there.
+
+## Scatterplots of $9U_i - 6U_{i+1}$ against $U_{i+2}$
+
+Because $W_i = k$ is an integer, the points satisfy $U_{i+2} = k - (9U_i - 6U_{i+1})$. In a plot of $U_{i+2}$ against $9U_i - 6U_{i+1}$ they should therefore lie on parallel lines with slope $-1$.
+
+```{r w_plot_randu}
+n <- length(U_lcg)
+plot(9 * U_lcg[1:(n - 2)] - 6 * U_lcg[2:(n - 1)], U_lcg[3:n], pch = 20, cex = 0.5,
+     main = "RANDU", xlab = "9 U_i - 6 U_i+1", ylab = "U_i+2")
+```
+
+```{r w_plot_runif}
+n <- length(U_runif)
+plot(9 * U_runif[1:(n - 2)] - 6 * U_runif[2:(n - 1)], U_runif[3:n], pch = 20, cex = 0.5,
+     main = "runif", xlab = "9 U_i - 6 U_i+1", ylab = "U_i+2")
+```
+
+For RANDU the points lie on a set of parallel lines with slope $-1$, one for each integer value of $W_i$. For `runif()` the points fill the whole rectangle evenly and show no lines.
+
+## Geometric interpretation
+
+Each triple $(U_i, U_{i+1}, U_{i+2})$ of RANDU satisfies $9x - 6y + z = k$ for an integer $k \in \{-5, \dots, 9\}$. This is the equation of a plane with normal vector $(9, -6, 1)$. All triples therefore lie on at most 15 parallel planes, and the distance between two neighbouring planes is $1/\sqrt{9^2 + 6^2 + 1^2} = 1/\sqrt{118} \approx 0.09$. Between these planes the unit cube contains no points at all. A good generator would fill the cube evenly, as `runif()` does. This is the structure we saw in the 3D plot of RANDU.
+
+# Exercise 3 — Inverse transformation: from exponential to Pareto
 
 Let $X$ have the Pareto distribution with scale $x_0 = 2$ and shape $\alpha = 3$, with cdf
 $$ F(x) = 1 - \left(\frac{x_0}{x}\right)^{\alpha}, \quad x \ge x_0. $$
@@ -260,15 +361,19 @@ $$ F^{-1}(u) = 2 (1 - u)^{-1/3}. $$
 
 ## Write a function that generates Pareto random variables using only `runif()` and the inverse transformation method.
 
+We generate Pareto random variables with the inverse transformation method. The function `rpareto_inv()` draws $n$ numbers with `runif()` and inserts them into $F^{-1}$. 
+As a quick test, we draw a ten values with a fixed seed.
+
 ```{r rpareto inv}
 rpareto_inv <- function(n, x0, alpha) {
   u <- runif(n)
+  # Formula from step before
   x0 * (1 - u)^(-1 / alpha)
 }
 
-# test function with seed
+# Quick test with a fixed seed
 set.seed(20260812)
-rpareto_inv(1, 2, 3)
+rpareto_inv(10, 2, 3)
 ```
 
 ## Checking the Pareto sample
@@ -281,31 +386,678 @@ We set the seed to $20260812$ and generate $n = 5000$ observations with $x_0 = 2
 
 The density, cdf and quantile functions are defined by ourselves.
 
-```{r rpareto graphics}
+First we define the density, the cdf and the quantile function of the Pareto distribution: 
+`density_pareto()` is the density, `cdf_pareto()` is the cdf and `quantile_pareto()` is the quantile function of the Pareto distribution.
+
+- density: $f(x) = \alpha x_0^{\alpha} / x^{\alpha+1}$ for $x \ge x_0$, and $0$ otherwise
+- cdf: $F(x) = 1 - (x_0/x)^{\alpha}$ for $x \ge x_0$ and $0$ otherwise
+- quantile function: $F^{-1}(p) = x_0 (1-p)^{-1/\alpha}$ for $0 < p < 1$.
+
+Then we set the seed to $20260812$ and draw $n = 5000$ observations with $x_0 = 2$ and $\alpha = 3$ using our function `rpareto_inv()`, which applies the inverse transformation method to `runif()`. 
+We check the generated observations graphically below.
+
+```{r pareto_sample}
+# density
+density_pareto <- function(x, x0, alpha) ifelse(x >= x0, alpha * x0^alpha / x^(alpha + 1), 0)
+# cdf
+cdf_pareto <- function(x, x0, alpha) ifelse(x >= x0, 1 - (x0 / x)^alpha, 0)
+# quantile function
+quantile_pareto <- function(p, x0, alpha) x0 * (1 - p)^(-1 / alpha)
+
+# seed 
 set.seed(20260812)
-
-# test functions
-rpareto_inv(10000, 2, 3)
-```
-## GitHub Documents
-
-This is an R Markdown format used for publishing markdown documents to GitHub. When you click the **Knit** button all R code chunks are run and a markdown file (.md) suitable for publishing to GitHub is generated.
-
-## Including Code
-
-You can include R code in the document as follows:
-
-```{r cars}
-summary(cars)
+x_1way <- rpareto_inv(5000, 2, 3)
+# output
+x_1way
 ```
 
+We start with the histogram with the theoretical Pareto density. We should see a difference between the continuous and discrete case:
 
-## Including Plots
-
-You can also embed plots, for example:
-
-```{r pressure, echo=FALSE}
-plot(pressure)
+```{r pareto_hist}
+hist(x_1way, breaks = seq(2, ceiling(max(x_1way)) + 1, by = 0.25), freq = FALSE,
+     xlim = c(2, 8), main = "Histogram", xlab = "generated observations x")
+curve(density_pareto(x, 2, 3), from = 2, to = 8, add = TRUE, lwd = 2)
 ```
 
-Note that the `echo = FALSE` parameter was added to the code chunk to prevent printing of the R code that generated the plot.
+The histogram of the 5000 generated values is slightly sticking out on the right for all bins. It starts at $x_0 = 2$ with the highest bar and a density of about 1.2 and falls off quickly. The bars are decreasing with increasing x-value and beyond $x = 5$ they are close to zero, with only a thin tail of large values. 
+The theoretical Pareto density follows the tops of the bars closely over the whole range. The sample therefore matches the density of a Pareto distribution with $x_0 = 2$ and $\alpha = 3$.
+
+Next we implement a Q-Q plot comparing the empirical quantiles with theoretical Pareto quantiles. We expect that the values should nearly match the linar line. Beyond some point they could deviate, because there are only very few observations:
+
+```{r pareto_qq}
+p <- ppoints(length(x_1way))
+plot(quantile_pareto(p, 2, 3), sort(x_1way), main = "Q-Q plot", pch = 20,
+     xlab = "theoretical quantiles", ylab = "empirical quantiles")
+abline(0, 1)
+```
+
+In the Q-Q plot the points lie almost exactly on the diagonal up to a theoretical quantile of about 10. 
+The few largest observations lie above the line. These empirical quantities values lie at around $40$ and $60$.
+In conclusion the large majority of the observations, up to a theoretical quantile of about 10, the empirical and theoretical quantiles agree. Only the few largest values deviate from the line, which is expected. The sample is therefore consistent with the Pareto distribution.
+
+Finally we compare the empirical cdf with the theoretical cdf. We plot both cdfs in one figure and lay them on top of each other. The empirical cdf is drawn in blue and the theoretical cdf of the Pareto distribution as a red dashed line. These should match closely:
+
+```{r pareto_cdf}
+plot(ecdf(x_1way), do.points = FALSE, xlim = c(2, 8), col = "steelblue", lwd = 3,
+     main = "Comparison: empirical and theoretical cdf", xlab = "x")
+curve(cdf_pareto(x, 2, 3), from = 2, to = 8, add = TRUE, col = "red", lwd = 2, lty = 2)
+legend("bottomright", legend = c("empirical cdf", "theoretical cdf"),
+       col = c("blue", "red"), lwd = c(3, 2), lty = c(1, 2))
+```
+
+The cdf is 0 for $x < 2$ and rises steeply right after. It takes value at about $0.7$ at a x-value of $3$ and about $0.9$ at a x-value of $4$. Beyond that it flattens out slowly and approaches 1. At a x-value of $8$ it nearly reached $1$. 
+The empirical cdf and the theoretical cdf lie on top of each other over the whole range and no difference is visible in the plot. We can see that the red and blue lines match nearly perfectly.
+The sample is therefore consistent with the Pareto distribution with $x_0 = 2$ and $\alpha = 3$.
+
+In conclusion we used the seed $20260812$ and $n = 5000$, $x_0 = 2$, $\alpha = 3$. The histogram follows the theoretical density, the Q-Q plot lies on the diagonal except for a few outliers in the upper tail and the empirical cdf is almost the same as the theoretical one. The sample is consistent with a Pareto distribution.
+
+## Compare the sample mean with the theoretical mean.
+
+For $\alpha > 1$ the mean of the Pareto distribution is $E(X) = \frac{\alpha x_0}{\alpha - 1}$. With $x_0 = 2$ and $\alpha = 3$ this gives $E(X) = 3$. We compare it with the mean of the sample `x_1way`.
+
+```{r pareto_mean}
+# Function for theoretical pareto mean
+meanpareto <- function(x0, alpha) {
+  ifelse(alpha > 1, alpha * x0 / (alpha - 1), Inf)
+}
+
+# Plug in values for x0 and alpha 
+mean_theory <- meanpareto(2, 3)
+# Sample mean
+mean_sample <- mean(x_1way)
+# Vector of theoretical mean, sample mean and their difference
+c(theory = mean_theory, sample = mean_sample, difference = mean_sample - mean_theory)
+```
+
+The sample mean is 3.0074 and the theoretical mean is 3, so the absolute difference is 0.0074. The small difference is based on sampling error and should shrink as the sample size grows.
+
+## Generate Pareto variables via the exponential distribution
+
+The lecture states that if $E \sim \text{Exp}(\alpha)$, then $x_0 e^{E}$ is Pareto distributed with scale $x_0$ and shape $\alpha$.
+
+The cdf of $\text{Exp}(\lambda)$ is
+
+$$F(x) = 1 - e^{-\lambda x}, \quad x \ge 0.$$
+
+Solving $u = F(x)$ for $x$ gives the inverse cdf
+
+$$x = F^{-1}(u) = -\frac{\log(1 - u)}{\lambda}, \quad u \in (0, 1).$$
+
+We draw $n$ uniform numbers with `runif()` and apply $F^{-1}$ in the function `rexp_inv()`:
+
+```{r rexp_inv}
+rexp_inv <- function(n, lambda) {
+  u <- runif(n)
+  -log(1 - u) / lambda
+}
+```
+
+In the second way, we use the result from the lecture: we draw $E \sim \text{Exp}(\alpha)$ with `rexp_inv()` and transform it to $x_0 e^{E}$, which is Pareto distributed. We use the same seed as for the first way: $20260812$.
+
+```{r pareto_route1}
+x0 <- 2
+alpha <- 3
+n <- 5000
+
+set.seed(20260812)
+x_2way <- x0 * exp(rexp_inv(n, alpha))
+head(x_2way)
+```
+
+Now we compare the result with `rpareto_inv()` from before. We generate the first way again with the same seed and check whether both vectors agree:
+
+```{r pareto_compare}
+set.seed(20260812)
+x_1way <- rpareto_inv(n, x0, alpha)
+
+all.equal(x_1way, x_2way)
+max(abs(x_1way - x_2way))
+```
+
+`all.equal()` returns `TRUE`, so both ways produce the same numbers up to floating-point precision. The largest difference between two values is around $1.4 \cdot 10^{-14}$. This is rounding error and not a real difference. 
+The result agrees with the algebraic argument above: both ways transform the same uniform numbers into the same function of $u$.
+
+## Repeating the simulation with $\alpha = 1.2$
+
+We repeat the simulation with $x_0 = 2$ and $\alpha = 1.2$, again with the seed $20260812$ and $n = 5000$:
+
+```{r pareto_a12}
+set.seed(20260812)
+x_a12 <- rpareto_inv(5000, 2, 1.2)
+```
+
+Next we check the sample with the same three plots as for $\alpha = 3$. A histogram with the theoretical density, a Q-Q plot and a comparison of the empirical and theoretical cdf:
+
+```{r pareto a12_hist}
+hist(x_a12, breaks = seq(2, ceiling(max(x_a12)) + 1, by = 0.5), freq = FALSE,
+     xlim = c(2, 20), main = "Histogram, alpha = 1.2", xlab = "generated observations x")
+curve(density_pareto(x, 2, 1.2), from = 2, to = 20, add = TRUE, lwd = 2)
+```
+
+The histogram starts at $x_0 = 2$ with a bar of height about $0.5$ and falls off, but much more slowly than for $\alpha = 3$. Even at $x = 20$ there are still observations. The theoretical density follows the tops of the bars closely over the whole range. In the tail the bars scatter a little around the curve, because there are only few observations per bin.
+
+```{r pareto a12_quantile}
+p <- ppoints(length(x_a12))
+plot(quantile_pareto(p, 2, 1.2), sort(x_a12), log = "xy", pch = 20,
+     main = "Q-Q plot, alpha = 1.2",
+     xlab = "theoretical quantiles", ylab = "empirical quantiles")
+abline(0, 1)
+```
+
+In the Q-Q plot the points lie on the diagonal up to a theoretical quantile of about 100. Beyond that they move slightly above the line, and the three largest observations lie clearly above it. These are the rare extreme values of a tailed distribution, so the deviation in the upper tail is expected and the bulk of the sample agrees with the Pareto distribution.
+
+```{r pareto a12_cdf}
+plot(ecdf(x_a12), do.points = FALSE, xlim = c(2, 20), col = "steelblue", lwd = 3,
+     main = "Comparison: empirical and theoretical cdf, alpha = 1.2", xlab = "x")
+curve(cdf_pareto(x, 2, 1.2), from = 2, to = 20, add = TRUE, col = "red", lwd = 2, lty = 2)
+legend("bottomright", legend = c("empirical cdf", "theoretical cdf"),
+       col = c("steelblue", "red"), lwd = c(3, 2), lty = c(1, 2))
+```
+
+The empirical and the theoretical cdf lie on top of each other over the whole range and no difference is visible. The cdf rises from 0 at $x_0 = 2$ to about $0.7$ at $x = 5$ and $0.9$ at $x = 10$ and then flattens out slowly. At $x = 20$ it has only reached about $0.95$. For $\alpha = 3$ the cdf was already close to 1 at $x = 8$.
+
+Next we compare the sample mean of the $\alpha = 1.2$ sample with the theoretical mean $E(X) = \frac{\alpha x_0}{\alpha - 1} = 12$, using the function `meanpareto()` from before:
+
+```{r pareto_a12_mean}
+mean_theory_a12 <- meanpareto(2, 1.2)
+mean_sample_a12 <- mean(x_a12)
+c(theory = mean_theory_a12, sample = mean_sample_a12,
+  difference = mean_sample_a12 - mean_theory_a12)
+```
+
+The sample mean is 12.076 and the theoretical mean is 12, so the difference is 0.076. The agreement is good, but the relative difference is larger than for $\alpha = 3$.
+
+Next we draw 20 independent samples of size 5000 for $\alpha = 3$ and for $\alpha = 1.2$ and compute the mean of each sample:
+
+```{r pareto_means}
+set.seed(20260812)
+means_a3 <- replicate(20, mean(rpareto_inv(5000, 2, 3)))
+means_a12 <- replicate(20, mean(rpareto_inv(5000, 2, 1.2)))
+```
+
+```{r pareto_means_a3}
+plot(means_a3, pch = 20, main = "Sample means, alpha = 3",
+     xlab = "sample", ylab = "sample mean")
+abline(h = meanpareto(2, 3), lty = 2)
+```
+
+For $\alpha = 3$ the 20 sample means lie between about $2.97$ and $3.06$ and scatter around the theoretical mean 3. Most of them are within $0.03$ of it and only one sample is further away with $0.06$ deviation. This agrees with the standard deviation of a sample mean.
+
+```{r pareto_means_a12}
+plot(means_a12, pch = 20, main = "Sample means, alpha = 1.2",
+     xlab = "sample", ylab = "sample mean")
+abline(h = meanpareto(2, 1.2), lty = 2)
+```
+
+For $\alpha = 1.2$ the 20 sample means lie between about $8.3$ and $13.9$, so the spread is about 50 times larger than for $\alpha = 3$. Nineteen of the 20 means are below the theoretical mean 12, most of them between 9 and 11. Only sample 18 is above 12, at about $13.9$. A typical sample therefore typically underestimates the mean and the sample mean.
+
+Finally we discuss why one finite sample cannot prove that a generator is correct:
+
+A test on a finite sample checks only a finite number of properties of a finite number of values. 
+Correctness would mean that the whole infinite sequence has the right joint distribution for all tuples, which no finite sample can show. 
+A generator can pass one check and fail another. We this at LCG 3, which has a flat histogram and RANDU looks fine in one and two dimensions, but both show structure in the right plot. Passing a test only means that we have found no evidence against the generator. 
+The test can also fail by chance for a correct generator and like the Pareto with $\alpha = 1.2$ even the sample mean of a correct generator can be far from the true mean. 
+A finite sample can therefore only show that a generator is wrong, not that it is right.
+
+
+# Exercise 4 — The beta distribution: two generators
+
+## Beta random variables from gamma random variables
+
+If $X \sim \text{Gamma}(a, 1)$ and $Y \sim \text{Gamma}(b, 1)$ are independent, then $\frac{X}{X + Y} \sim \text{Beta}(a, b)$, so we use this relationship in the function `rbeta_gamma()`.
+For each beta variable we draw one gamma variable with shape $a$ and one with shape $b$ (both with rate 1) and divide the first by their sum.
+
+```{r rbeta_gamma}
+# Function creates random samples from a beta distribution
+rbeta_gamma <- function(n, a, b) {
+  x <- rgamma(n, shape = a)
+  y <- rgamma(n, shape = b)
+  x / (x + y)
+}
+
+# Output check
+set.seed(20260812)
+z <- rbeta_gamma(10000, a = 2, b = 5)
+c(theory = 2 / (2 + 5), sample = mean(z))
+```
+
+## Beta distribution by acceptance-rejection
+
+We sample from a beta density $f$ with a $U(0,1)$ proposal, so $g(x) = 1$ on $(0, 1)$. We draw $Y \sim U(0,1)$ and $V \sim U(0,1)$ and accept $Y$ if $V \le f(Y) / c$, where $f(x) \le c$ for all $x$.
+
+### a) $a = b = 2$
+
+The density of the Beta$(a, b)$ distribution is
+
+$$f(x) = \frac{x^{a-1}(1-x)^{b-1}}{B(a, b)}, \quad 0 < x < 1.$$
+
+For $a = b = 2$ the numerator is $x(1-x)$ and the normalising constant is
+
+$$B(2, 2) = \frac{\Gamma(2)\,\Gamma(2)}{\Gamma(4)} = \frac{1 \cdot 1}{6} = \frac{1}{6},$$
+
+so that $f(x) = 6x(1-x)$. It is largest at $x = 1/2$ with $f(1/2) = 3/2$, so the smallest possible constant is $c = 3/2$. A smaller $c$ would cut off the density at its peak.
+
+The algorithm works as follows:
+
+1. Draw a proposal $Y$ from $g$.
+2. Draw $V \sim U(0,1)$.
+3. If $V \le \frac{f(Y)}{c\,g(Y)}$, accept $Y$. Otherwise reject $Y$ and start again at step 1.
+
+For our case $g(x) = 1$ on $(0, 1)$, so a proposal $Y \sim U(0,1)$ is accepted if $V \le f(Y)/c = 6Y(1-Y)/1.5 = 4Y(1-Y)$. Each proposal is accepted with probability $1/c = 2/3$, so one third is rejected. The function `rbeta22_ar()` returns the sample and the observed acceptance rate, which we compare with the theoretical rate $2/3$:
+
+```{r rbeta22_ar}
+rbeta22_ar <- function(n) {
+  x <- numeric(n)
+  i <- 0
+  tries <- 0
+  while (i < n) {
+    y <- runif(1)
+    v <- runif(1)
+    tries <- tries + 1
+    if (v <= 4 * y * (1 - y)) {
+      i <- i + 1
+      x[i] <- y
+    }
+  }
+  # return the sample and the observed acceptance rate
+  list(x = x, acceptance_rate = n / tries)
+}
+
+set.seed(20260812)
+res22 <- rbeta22_ar(10000)
+# theoretical and observed acceptance rate
+c(theory = 2 / 3, observed = res22$acceptance_rate)
+```
+
+The observed acceptance rate is 0.665 and the theoretical rate is $2/3 \approx 0.667$. The two agree closely and the small difference is due to the randomness of the sample.
+
+### b) Arbitrary $a, b > 1$
+
+For $a, b > 1$ the density is bounded with its maximum at the mode $(a-1)/(a+b-2)$. We use $c = f\big((a-1)/(a+b-2)\big)$. The acceptance probability is $1/c$. The function `rbeta_ar()` computes $c$ from `a` and `b`, with `dbeta()` as density, and returns the sample, the constant and the observed acceptance rate:
+
+```{r rbeta_ar}
+rbeta_ar <- function(n, a, b) {
+  # Maximum of the density, used as constant c
+  mode <- (a - 1) / (a + b - 2)
+  c_const <- dbeta(mode, a, b)
+  x <- numeric(n)
+  i <- 0
+  tries <- 0
+  while (i < n) {
+    y <- runif(1)
+    v <- runif(1)
+    tries <- tries + 1
+    # accept y with probability f(y) / c
+    if (v <= dbeta(y, a, b) / c_const) {
+      i <- i + 1
+      x[i] <- y
+    }
+  }
+  # Sample, constant c and observed acceptance rate
+  list(x = x, c = c_const, acceptance_rate = n / tries)
+}
+
+set.seed(20260812)
+# Compare observed acceptance rate with 1/c for four parameter pairs
+for (p in list(c(2, 2), c(2, 5), c(5, 5), c(10, 3))) {
+  r <- rbeta_ar(10000, p[1], p[2])
+  cat("a =", p[1], " b =", p[2], " c =", round(r$c, 3),
+      " 1/c =", round(1 / r$c, 3), " observed =", round(r$acceptance_rate, 3), "\n")
+}
+```
+
+For $a = b = 2$ we get $c = 1.5$ and an acceptance rate of about $2/3$, as in a). The more peaked the density is, the larger $c$ becomes and the lower the acceptance rate. The results are: $c \approx 2.46$ for Beta(2, 5) and Beta(5, 5) and $c \approx 3.59$ for Beta(10, 3), with acceptance rates of about $0.41$ and $0.28$. For all four pairs the observed rate are: ($0.665, 0.405, 0.407$ and $0.279$). All are close to $1/c$: ($0.667, 0.407, 0.406$ and $0.279$).
+
+### c) Parameters smaller than 1
+
+If $a < 1$, the density contains $x^{a-1}$, which goes to infinity as $x \to 0$. If $b < 1$, the factor $(1-x)^{b-1}$ goes to infinity as $x \to 1$. The density is then unbounded, so no finite constant $c$ satisfies $f \le c$ on $(0, 1)$. The uniform proposal is bounded and cannot cover the peak. The formula for the mode also no longer gives a point in $(0, 1)$.
+
+## Evaluate the quality of your functions visually for different beta samplers
+
+All three functions take the number of samples `n` as input: `rbeta_gamma(n, a, b)`, `rbeta22_ar(n)` for $a = b = 2$ and `rbeta_ar(n, a, b)`. We draw $n = 5000$ values from each function for Beta(2, 2) and Beta(5, 3), and use `rbeta_gamma()` also for Beta(0.5, 0.5). Each sample is checked with a histogram with the theoretical density and with a Q-Q plot against the theoretical beta quantiles.
+
+```{r beta_samples}
+set.seed(20260812)
+n <- 5000
+
+b22_gamma <- rbeta_gamma(n, 2, 2)
+r22_ar <- rbeta22_ar(n)
+r22_ar_general <- rbeta_ar(n, 2, 2)
+b53_gamma <- rbeta_gamma(n, 5, 3)
+r53_ar <- rbeta_ar(n, 5, 3)
+b05_gamma <- rbeta_gamma(n, 0.5, 0.5)
+```
+
+To check the samples visually, we define two helper functions: `hist_beta()` draws a histogram of a sample with the theoretical beta density and `qq_beta()` draws a Q-Q plot of the sample against the theoretical beta quantiles:
+
+```{r beta_helpers}
+hist_beta <- function(x, a, b, main) {
+  hist(x, breaks = 30, freq = FALSE, main = main, xlab = "x")
+  curve(dbeta(x, a, b), from = 0.005, to = 0.995, add = TRUE, lwd = 2)
+}
+
+qq_beta <- function(x, a, b, main) {
+  p <- ppoints(length(x))
+  plot(qbeta(p, a, b), sort(x), pch = 20, main = main,
+       xlab = "theoretical quantiles", ylab = "empirical quantiles")
+  abline(0, 1)
+}
+```
+
+### Beta(2, 2)
+
+We first check the three samplers for Beta(2, 2): `rbeta_gamma()`, `rbeta22_ar()` and `rbeta_ar()`. For each of them, the histogram should follow the theoretical density $f(x) = 6x(1-x)$ and the points in the Q-Q plot should lie fairly precisely on the diagonal:
+
+```{r beta22_gamma_plots}
+hist_beta(b22_gamma, 2, 2, "Beta(2, 2), rbeta_gamma: histogram")
+qq_beta(b22_gamma, 2, 2, "Beta(2, 2), rbeta_gamma: Q-Q plot")
+```
+
+The histogram of `rbeta_gamma()` has the shape of the Beta(2, 2) density. The shape is symmetric around $0.5$, has its highest bars of about $1.5$ in the middle and falls to almost zero at 0 and 1. The bars lie slightly around the curve, which can be traced back to sampling errors. In the Q-Q plot the points lie pretty precisely on the diagonal over the whole range.
+
+```{r beta22_ar_plots}
+hist_beta(r22_ar$x, 2, 2, "Beta(2, 2), rbeta22_ar: histogram")
+qq_beta(r22_ar$x, 2, 2, "Beta(2, 2), rbeta22_ar: Q-Q plot")
+```
+
+The histogram of `rbeta22_ar()` also follows the density. The highest bar is slightly above the curve with about $1.6$ at $x \approx 0.5$ and a few bars are slightly below it. The Q-Q plot lies fairly precisely on the diagonal like expected.
+
+```{r beta22_ar_general_plots}
+hist_beta(r22_ar_general$x, 2, 2, "Beta(2, 2), rbeta_ar: histogram")
+qq_beta(r22_ar_general$x, 2, 2, "Beta(2, 2), rbeta_ar: Q-Q plot")
+```
+
+The general acceptance-rejection sampler `rbeta_ar()` gives the same picture as above. The bars follow the curve with small random deviations and the points in the Q-Q plot lie fairly precisely on the diagonal.
+
+For Beta(2, 2) all three samplers produce samples that match the theoretical distribution. The histograms follow the density and the Q-Q plots lie fairly precisely on the diagonal. We see no consistent difference between the samplers, only small random deviations of single bars. The three samplers are therefore equally good for this distribution.
+
+### Beta(5, 3)
+
+For Beta(5, 3) we check `rbeta_gamma()` and `rbeta_ar()`. The Beta(5, 3) density has its maximum at $x = 2/3$, rises slowly from the left and falls off quickly towards 1. Again, the histograms should follow the density and the points in the Q-Q plots should lie fairly precisely on the diagonal as before:
+
+```{r beta53_gamma_plots}
+hist_beta(b53_gamma, 5, 3, "Beta(5, 3), rbeta_gamma: histogram")
+qq_beta(b53_gamma, 5, 3, "Beta(5, 3), rbeta_gamma: Q-Q plot")
+```
+
+The histogram of `rbeta_gamma()` follows the Beta(5, 3) density. The bars rise slowly from 0.2 and have their peak with a value of around $2.5$ at about $0.6$ to $0.7$ and fall off quickly afterwards towards 1. These deviations of the bars from the curve are small and random, so the histogram agrees well with the theoretical density.
+In the Q-Q plot the points lie fairly precisely on the diagonal, only the few smallest observations deviate from the linear line.
+
+```{r beta53_ar_plots}
+hist_beta(r53_ar$x, 5, 3, "Beta(5, 3), rbeta_ar: histogram")
+qq_beta(r53_ar$x, 5, 3, "Beta(5, 3), rbeta_ar: Q-Q plot")
+```
+
+The histogram of `rbeta_ar()` follows the density and its highest bar matches the maximum of the curve at a value of over $2$. 
+The Q-Q plot lies fairly precisely on the diagonal, with small deviations of single points at the lower and at the upper end. These small deviations should be due to random sampling variation and not to a flaw in the sampler, since there are only few observations there.
+
+The function `rbeta_ar()` also reports its acceptance rate. For Beta(5, 3) we compare it with the theoretical rate $1/c$:
+
+```{r beta53_rate}
+c(theory = 1 / r53_ar$c, observed = r53_ar$acceptance_rate)
+```
+
+The constant is $c \approx 2.30$, so the theoretical acceptance rate is about $0.434$. The observed rate is X.XXX, which agrees with it.
+
+For Beta(5, 3) both samplers produce samples that match the theoretical distribution. The histograms follow the density and the Q-Q plots lie fairly precisely on the diagonal. The small deviations of single bars and points, mostly in the tails, are due to random sampling variation and not to a flaw in the samplers. In summary we see no consistent difference between the two samplers.
+
+### Beta(0.5, 0.5)
+
+For Beta(0.5, 0.5) both parameters are smaller than 1. So by 4.2.c), we know that the acceptance-rejection functions cannot be used here. The density $f(x) = \frac{1}{\pi\sqrt{x(1-x)}}$ is U-shaped and goes to infinity at 0 and at 1. The sampler `rbeta_gamma()` works for all $a, b > 0$, so we use it here. The histogram should follow the U-shaped density and the points in the Q-Q plot should lie fairly precisely on the diagonal.
+
+```{r beta05_gamma_plots}
+hist_beta(b05_gamma, 0.5, 0.5, "Beta(0.5, 0.5), rbeta_gamma: histogram")
+qq_beta(b05_gamma, 0.5, 0.5, "Beta(0.5, 0.5), rbeta_gamma: Q-Q plot")
+```
+
+The histogram follows the U shape of the density. The highest bars are at both ends, about $2.8$ in the first and about $3.0$ in the last bin. The bars in the middle are low, at about $0.6$ to $0.7$. The small deviations of single bars from the curve should be due to random sampling variation and not to a flaw in the sampler. In the Q-Q plot the points lie almost perfectly on the diagonal over the whole range.
+
+In conclusion for Beta(0.5, 0.5) the function `rbeta_gamma()` produces a sample that matches the theoretical distribution, where acceptance-rejection with a uniform proposal woudl fail.
+
+All samplers reproduce the theoretical distributions for Beta(2, 2) and Beta(5, 3) and the three samplers for Beta(2, 2) cannot be told apart visually. Only `rbeta_gamma()` can also be used for Beta(0.5, 0.5), where acceptance-rejection with a uniform proposal fails.
+
+## Compute the constant c and the expected number of proposals per accepted value for Beta(2, 2), Beta(5, 3) and Beta(20, 20). What happens as the target distribution becomes more concentrated? What would a better proposal look like?
+
+<!-- With a $U(0,1)$ proposal the smallest constant is $c = \max_x f(x) = f\big((a-1)/(a+b-2)\big)$. A proposal is accepted with probability $1/c$, so the number of proposals needed for one accepted value is geometrically distributed with mean $c$. The expected number of proposals per accepted value is therefore equal to the constant $c$. -->
+
+```{r beta_constants}
+# Goal: Tabular with a, b, c and acceptance_rate for all three parameter sets
+# Beta(a, b) parameters
+pars <- list(c(2, 2), c(5, 3), c(20, 20))
+
+# Rejection sampling:
+res <- t(sapply(pars, function(p) {
+  # c is the density at the mode (a - 1) / (a + b - 2)
+  c_const <- dbeta((p[1] - 1) / (p[1] + p[2] - 2), p[1], p[2])
+  c(a = p[1], b = p[2], c = c_const, acceptance_rate = 1 / c_const)
+}))
+# Output tabular
+res
+```
+
+For Beta(2, 2) the constant is precisely $c = 1.5$, for Beta(5, 3) it is approximately $c = 2.30$ and for Beta(20, 20) it is approximately $c = 5.01$. This means $1.5$ and about $2.3, 5.0$ proposals per accepted value.
+The acceptance rates are approximately $0.67$, $0.43$ and $0.20$ respectively.
+
+When the target distribution becomes more concentrated, the density gets a higher, slimer and concerted peak. The constant $c$ is the height of this peak. So while the peak gets higher, the acceptance rate $1/c$ falls. For Beta(20, 20), about 80% of the uniform proposals are rejected.
+
+A better proposal has a location and spread similar to those of the target. A good example is a normal distribution truncated to $(0, 1)$ with mean $a/(a+b)$ and the standard deviation of the target. Then $f/g$ is nearly constant, $c$ is close to 1 and most proposals are accepted.
+
+# Exercise 5 — Three routes to $N(0,1)$, and why the uniform generator matters
+
+## **Inversion**
+
+First we write a function rnorm_inv(n) that uses runif() and qnorm():
+
+```{r rnorm_inv}
+rnorm_inv <- function(n) {
+  u <- runif(n)
+  qnorm(u)
+}
+```
+
+## **Box–Muller**
+
+Next we write a function `rnorm_bm(n, unif = runif)`, where the argument `unif` is a function returning a vector of uniform random numbers. We form each pair $(U_1, U_2)$ from two **consecutive** uniform numbers:
+
+```{r rnorm_bm}
+rnorm_bm <- function(n, unif = runif) {
+  if (n <= 0) return(numeric(0))
+  m <- ceiling(n / 2)
+  u <- unif(2 * m)
+
+  u1 <- u[seq(1, 2 * m, by = 2)]
+  u2 <- u[seq(2, 2 * m, by = 2)]
+
+  # An LCG can return exactly 0, which would give log(0) = -Inf
+  u1[u1 <= 0] <- .Machine$double.eps
+
+  r <- sqrt(-2 * log(u1))
+  theta <- 2 * pi * u2
+
+  z <- rbind(r * cos(theta), r * sin(theta))
+  z[seq_len(n)]
+}
+```
+
+## **Acceptance-rejection**
+
+In this paragraph, we do acceptance-rejection with a standard Cauchy proposal g(x) = 1/{π(1 + x2)}:
+
+### a) Generate the Cauchy proposals yourself by inversion, using the cdf $G(x) = 12 + arctan(x)/π$:
+
+we set $G(x) = u$ for $u \in (0, 1)$ and solve for $x$:$$\frac{1}{2} + \frac{\arctan(x)}{\pi} = u \iff \arctan(x) = \pi\left(u - \frac{1}{2}\right) \iff G^{-1}(u) = \tan\!\left(\pi\left(u - \frac{1}{2}\right)\right).$$ Notice that tan(pi * (u - 0.5)) is symmetric around u = 0.5 and avoids evaluating $\tan(\pm \pi/2)$ unless $u \in \{0, 1\}$.
+
+```{r rcauchy_inv}
+rcauchy_inv <- function(n) {
+  u <- runif(n)
+  tan(pi * (u - 0.5))
+}
+```
+
+### b
+We need the smallest constant c satisfying $f(x) \le c\,g(x)$ for all $x \in \mathbb{R}$, where $f(x) = \frac{1}{\sqrt{2\pi}} e^{-x^2/2}$ and $g(x) = \frac{1}{\pi(1 + x^2)}$. Defining the density ratio $$h(x) = \frac{f(x)}{g(x)} = \sqrt{\frac{\pi}{2}}\,(1 + x^2) e^{-x^2/2},$$ we find its global maximum by differentiating $\ln h(x)$:$$\frac{d}{dx} \ln h(x) = \frac{2x}{1 + x^2} - x = \frac{x(1 - x^2)}{1 + x^2} = 0.$$ Checking the stationary points shows a local minimum at x = 0 ($h(0) = \sqrt{\pi/2} \approx 1.2533$) and global maxima at $x = \pm 1$, yielding the tightest valid constant:$$c_{\min} = h(\pm 1) = \sqrt{\frac{2\pi}{e}} \approx 1.5203.$$ Using $c_{\min} \approx 1.5203$ instead of the rounded bound c = 1.6 eliminates wasted envelope space at $x = \pm 1$, lifting the acceptance rate from $1/1.6 = 62.50\%$ to $1/c_{\min} \approx 65.78\%$ and cutting the average proposals needed per draw from 1.600 to 1.520.
+
+### c
+```{r}
+rnorm_ar <- function(n) {
+  if (n <= 0) return(numeric(0))
+  c_opt <- sqrt(2 * pi / exp(1))
+  x <- numeric(n)
+  accepted <- 0L
+  proposals <- 0L
+  
+  while (accepted < n) {
+    needed <- n - accepted
+    batch_size <- max(16L, ceiling(needed * c_opt * 1.05))
+    
+    u1 <- runif(batch_size)
+    u2 <- runif(batch_size)
+    y <- tan(pi * (u1 - 0.5))
+    
+    acc_prob <- 0.5 * (1 + y^2) * exp(0.5 * (1 - y^2))
+    keep <- u2 <= acc_prob
+    
+    n_keep <- sum(keep)
+    if (n_keep > 0L) {
+      take <- min(needed, n_keep)
+      if (n_keep >= needed) {
+        last_idx <- which(keep)[needed]
+        proposals <- proposals + last_idx
+        x[(accepted + 1L):n] <- y[keep][seq_len(needed)]
+        accepted <- n
+      } else {
+        proposals <- proposals + batch_size
+        x[(accepted + 1L):(accepted + n_keep)] <- y[keep]
+        accepted <- accepted + n_keep
+      }
+    } else {
+      proposals <- proposals + batch_size
+    }
+  }
+  
+  attr(x, "acceptance_rate") <- n / proposals
+  x
+}
+
+set.seed(12224184)
+z_ar_test <- rnorm_ar(10000)
+
+data.frame(
+  Optimal_c = round(sqrt(2 * pi / exp(1)), 4),
+  Theoretical_Acc_Rate = round(1 / sqrt(2 * pi / exp(1)), 4),
+  Observed_Acc_Rate = round(attr(z_ar_test, "acceptance_rate"), 4)
+)
+```
+## Task 4
+```{r}
+set.seed(12224184)
+n <- 10000
+
+z_inv <- rnorm_inv(n)
+z_bm  <- rnorm_bm(n)
+z_ar  <- rnorm_ar(n)
+
+par(mfrow = c(2, 2), mar = c(4.5, 4.5, 3, 1))
+
+qqnorm(z_inv, pch = 16, cex = 0.45, col = rgb(0, 0, 0, 0.4),
+       main = "Normal Q-Q: Inversion")
+qqline(z_inv, col = "darkred", lwd = 2, lty = 2)
+
+qqnorm(z_bm, pch = 16, cex = 0.45, col = rgb(0, 0, 0, 0.4),
+       main = "Normal Q-Q: Box-Muller")
+qqline(z_bm, col = "darkred", lwd = 2, lty = 2)
+
+qqnorm(z_ar, pch = 16, cex = 0.45, col = rgb(0, 0, 0, 0.4),
+       main = "Normal Q-Q: Acceptance-Rejection")
+qqline(z_ar, col = "darkred", lwd = 2, lty = 2)
+
+idx_odd <- seq(1, n - 1, by = 2)
+plot(z_bm[idx_odd], z_bm[idx_odd + 1], pch = 16, cex = 0.45,
+     col = rgb(0, 0, 0, 0.35),
+     main = "Box-Muller Pairs (Z_{2i-1}, Z_{2i})",
+     xlab = expression(Z[2*i - 1]), ylab = expression(Z[2*i]))
+
+par(mfrow = c(1, 1))
+
+norm_diag <- data.frame(
+  Method = c("Inversion (qnorm)", "Box-Muller", "Acceptance-Rejection"),
+  Mean = round(c(mean(z_inv), mean(z_bm), mean(z_ar)), 4),
+  SD = round(c(sd(z_inv), sd(z_bm), sd(z_ar)), 4),
+  Lag1_Autocor = round(c(
+    cor(z_inv[-n], z_inv[-1]),
+    cor(z_bm[-n], z_bm[-1]),
+    cor(z_ar[-n], z_ar[-1])
+  ), 4)
+)
+norm_diag
+
+n_bench <- 1e6
+set.seed(12224184)
+t_inv <- system.time(rnorm_inv(n_bench))["elapsed"]
+set.seed(12224184)
+t_bm  <- system.time(rnorm_bm(n_bench))["elapsed"]
+set.seed(12224184)
+t_ar  <- system.time(rnorm_ar(n_bench))["elapsed"]
+
+timing_df <- data.frame(
+  Method = c("Inversion (qnorm)", "Box-Muller", "Acceptance-Rejection"),
+  Elapsed_Seconds = round(c(t_inv, t_bm, t_ar), 4),
+  Relative_Speed = round(c(t_inv, t_bm, t_ar) / min(c(t_inv, t_bm, t_ar)), 2)
+)
+timing_df
+```
+All three methods pass every distributional and independence check at n = 10000: the Q-Q plots follow the diagonal closely from the center out to the tails, the sample means and standard deviations match 0 and 1, the lag-1 autocorrelations show no serial correlation and the Box–Muller pairs $(Z_{2i-1}, Z_{2i})$ form a smooth, circular cloud. In terms of speed at $n = 10^6$, Box–Muller comes out ahead because it needs just one uniform draw per normal value and relies on fast vectorized log, sqrt, sin and cos operations. Inversion via qnorm is slightly slower due to the polynomial approximations required to invert $\Phi$, while acceptance–rejection trails behind because each accepted draw costs about $2 \times 1.52 \approx 3.04$ uniform draws alongside tan and exp evaluations.
+
+## Task 5
+```{r}
+n_lcg <- 2000
+seed_lcg <- 123
+
+lcg_2048 <- function(k) {
+  lcg(k, seed = seed_lcg, a = 1229, c = 1, m = 2048)
+}
+
+z_bm_lcg <- rnorm_bm(n_lcg, unif = lcg_2048)
+
+set.seed(12224184)
+z_bm_runif <- rnorm_bm(n_lcg, unif = runif)
+
+par(mfrow = c(2, 2), mar = c(4.5, 4.5, 3, 1))
+
+idx_2000 <- seq(1, n_lcg - 1, by = 2)
+
+plot(z_bm_lcg[idx_2000], z_bm_lcg[idx_2000 + 1], pch = 16, cex = 0.5,
+     col = rgb(0, 0, 0, 0.45),
+     main = "Pairs: Box-Muller + LCG (m = 2048)",
+     xlab = expression(Z[2*i - 1]), ylab = expression(Z[2*i]),
+     xlim = c(-4, 4), ylim = c(-4, 4))
+
+plot(z_bm_runif[idx_2000], z_bm_runif[idx_2000 + 1], pch = 16, cex = 0.5,
+     col = rgb(0, 0, 0, 0.45),
+     main = "Pairs: Box-Muller + runif()",
+     xlab = expression(Z[2*i - 1]), ylab = expression(Z[2*i]),
+     xlim = c(-4, 4), ylim = c(-4, 4))
+
+qqnorm(z_bm_lcg, pch = 16, cex = 0.45, col = rgb(0, 0, 0, 0.45),
+       main = "Normal Q-Q: Box-Muller + LCG (m = 2048)")
+qqline(z_bm_lcg, col = "darkred", lwd = 2, lty = 2)
+
+qqnorm(z_bm_runif, pch = 16, cex = 0.45, col = rgb(0, 0, 0, 0.45),
+       main = "Normal Q-Q: Box-Muller + runif()")
+qqline(z_bm_runif, col = "darkred", lwd = 2, lty = 2)
+
+par(mfrow = c(1, 1))
+
+data.frame(
+  Generator = c("Box-Muller + LCG (m=2048)", "Box-Muller + runif()"),
+  Mean = round(c(mean(z_bm_lcg), mean(z_bm_runif)), 4),
+  SD = round(c(sd(z_bm_lcg), sd(z_bm_runif)), 4),
+  Min = round(c(min(z_bm_lcg), min(z_bm_runif)), 4),
+  Max = round(c(max(z_bm_lcg), max(z_bm_runif)), 4)
+)
+```
+Unlike the smooth circular cloud from runif (mean -0.0379, SD 1.0079, range [-4.5814, 3.4715]), feeding rnorm_bm with the LCG (a = 1229, c = 1, m = 2048) collapses consecutive pairs $(Z_{2i-1}, Z_{2i})$ onto four curved spiral arms separated by wide empty gaps. While its mean (-0.0020), SD (1.0169) and Q-Q center look deceptively normal, the tails break down: the lower tail stops at -3.1589, whereas a single extreme upper outlier jumps to 8.4904 because the one cycle step hitting $U_1 = 0$ is clamped to `.Machine$double.eps` ($\sqrt{-2\ln(\text{eps})} \approx 8.4904$), while all other radii are capped at $\sqrt{-2\ln(1/2048)} \approx 3.905$. As seen in Exercise 1, although these parameters satisfy the Hull–Dobell conditions (c = 1 coprime to 2048, $4 \mid (a - 1)$) for a full period of 2048 > 2000 and a flat 1D histogram, consecutive uniform pairs $(U_{2i-1}, U_{2i})$ still fall on a few parallel diagonal lattice lines in $[0, 1]^2$—which the polar map $(R, \Theta) = (\sqrt{-2\ln U_1}, 2\pi U_2)$ bends directly into logarithmic spirals.
+
+## Task 6
+For non-uniform random draws to actually be trustworthy, both the uniform generator and the transformation step have to pull their weight. On the generator side, a long period or a flat 1D histogram isn't enough on its own: you need fine resolution (a large enough modulus or word length so extreme tail values near 0 and 1 can actually show up) and solid multi-dimensional equidistribution so consecutive d-tuples $(U_i, \dots, U_{i+d-1})$ fill $[0, 1]^d$ evenly instead of getting trapped on hyperplanes or diagonal lattice stripes. At the same time, the transformation has to be mathematically exact (or accurate to machine precision, like qnorm), properly guarded against edge cases like U = 0 inside log or tan and paired with a valid, tight envelope when using acceptance–rejection so your draws stay independent and reasonably fast.
+
