@@ -57,7 +57,7 @@ $$ a X_{i-1} + c. $$
 If the product exceeds $2^{53}$, the product is rounded and `%%` returns a wrong value or R warns of a loss of accuracy in the modulus. 
 The sequence then no longer follows the recursion and properties such as the period are destroyed. 
 
-We check this for all parameter choices used in this assignment, including those from the later tasks and see that all values are well below $2^{53}$, so `lcg()` computes exactly for all parameters.
+We check this for all parameter choices used in this assignment. The largest value of $a X_{i-1} + c$ occurs for LCG 1 with $69069 \cdot (2^{32} - 1) + 23606797 \approx 3 \cdot 10^{14}$. For RANDU it is $65539 \cdot (2^{31} - 1) \approx 1.4 \cdot 10^{14}$, and for the other parameter sets it is much smaller (for example $1229 \cdot 2047 + 1 \approx 2.5 \cdot 10^6$ for the LCG with $m = 2048$). All values are well below $2^{53} \approx 9 \cdot 10^{15}$, so `lcg()` computes exactly for all parameters.
 
 ## Task 3: Write a function lcg_period(seed, a, c, m) that iterates the recursion until a state repeats and returns the period, i.e. the length of the repeating cycle. Use it for four parameters sets given in exercise. Which generators attain the largest possible period? Why can the period of an LCG never exceed m? Does the repeating cycle always contain the seed?
 
@@ -126,7 +126,7 @@ lcg_period(1, 41, 3, 1024)
 
 The periods of LCG 1 and LCG 3 follow from the Hull–Dobell theorem. For LCG 1, `lcg_period()` runs out of memory because $m = 2^{32}$. Here $c = 23606797$ is odd and therefore coprime to $m$, $a - 1 = 69068$ is divisible by 2 and by 4, because $4 \mid m$. So LCG 1 has the full period $2^{32}$. LCG 3 satisfies the conditions as well, so its period is $m = 1024$.
 
-All terms $a X_{i-1} + c$ stay well below $2^{53}$ for these parameters. The largest value is from the first generator with about $3 \cdot 10^{14}$, so `lcg()` computes exactly.
+The Hull–Dobell argument above gives the periods; the check of the bound $2^{53}$ for these parameters is done in Task 2.
 
 ## Task 5: For each of the four samples, make a histogram and a plot of successive pairs $(U_{i}, U_{i+1})$. What do you observe? Which of the two diagnostics reveals the weaknesses of a poor generator, and which can hide them?
 
@@ -176,7 +176,7 @@ LCG 3 shows a regular lattice. The points lie on parallel, slightly tilted rows 
 The two diagnostics answer different questions. The histogram shows only the marginal distribution of the values, so it can look fine even though the numbers are not independent. This is the case for LCG 3, whose histogram is flatter than that of `runif()`. 
 The plot of successive pairs shows how a value depends on its predecessor. It reveals the weaknesses of LCG 2 and LCG 3, which the histogram either shows only partly (LCG 2) or hides completely (LCG 3).
 
-In conclusion, the histograms cannot separate good from poor generators, because they only show the marginal distribution and ignore the order of the numbers. The plot of successive pairs reveals the weaknesses, since it shows the dependence between consecutive values.
+In conclusion, the histogram detects only gross failures such as the coarse grid of LCG 2, because it shows just the marginal distribution and ignores the order of the numbers. It cannot tell LCG 3 apart from a good generator. The plot of successive pairs reveals the weaknesses of both, since it shows the dependence between consecutive values.
 
 ## Task 6: Is a long period sufficient for a good generator? Use your results to explain.
 
@@ -272,9 +272,9 @@ plot3S(U_runif)
 plot3d(randu$x, randu$y, randu$z, size = 3)
 ```
 
-We observe that the point cloud for $U_runif$ created with `runif()` fills the unit cube evenly from every angle. 
+We observe that the point cloud for `U_runif` created with `runif()` fills the unit cube evenly from every angle. 
 For our LCG with $a = 65539$, $c = 0$ and $m = 2^{31}$, the triples lie on a small number of parallel planes. Seen from the front the point cloud looks random, but when we rotate it until we look along the planes, we see clear stripes with large empty gaps in between. 
-The triples in `randu` show the same structure, only less clearly because there are just 400 points. In some ankles while rotating the plot, we see the same pattern. The generator therefore passes the one- and two-dimensional checks but fails in three dimensions.
+The triples in `randu` show the same structure, only less clearly because there are just 400 points. In some angles while rotating the plot, we see the same pattern. The generator therefore passes the one- and two-dimensional checks but fails in three dimensions.
 
 ## Task 4: RANDU satisfies $X_{i+2} \equiv 6X_{i+1} - 9X_i \pmod{2^{31}}$
 
@@ -315,7 +315,7 @@ head(W_randu)
 max(abs(W_randu - round(W_randu)))
 ```
 
-The values of the RANDU sample are integers up to floating-point error. The values for the `randu` data are only close to integers, because the data are rounded.
+The output of `head(W_lcg)` shows integer values, so the values of the RANDU sample are integers up to floating-point error. The values for the `randu` data are only close to integers, because the data are rounded to six digits. `max(abs(W_randu - round(W_randu)))` is of the size of this rounding error. For the `runif()` sample the values are not integers.
 
 We tabulate how often each integer occurs for the RANDU sample and for the `randu` data. We round to the nearest integer:
 
@@ -453,7 +453,7 @@ abline(0, 1)
 ```
 
 In the Q-Q plot the points lie almost exactly on the diagonal up to a theoretical quantile of about 10. 
-The few largest observations lie above the line. These empirical quantities values lie at around $40$ and $60$.
+The few largest observations lie above the line. These empirical quantiles lie at around $40$ and $60$.
 In conclusion the large majority of the observations, up to a theoretical quantile of about 10, the empirical and theoretical quantiles agree. Only the few largest values deviate from the line, which is expected. The sample is therefore consistent with the Pareto distribution.
 
 Finally we compare the empirical cdf with the theoretical cdf. We plot both cdfs in one figure and lay them on top of each other. The empirical cdf is drawn in blue and the theoretical cdf of the Pareto distribution as a red dashed line. These should match closely:
@@ -613,14 +613,13 @@ abline(h = meanpareto(2, 1.2), lty = 2)
 
 For $\alpha = 1.2$ the 20 sample means lie between about $8.3$ and $13.9$, so the spread is about 50 times larger than for $\alpha = 3$. Nineteen of the 20 means are below the theoretical mean 12, most of them between 9 and 11. Only sample 18 is above 12, at about $13.9$.
 
+The reason is the heavy tail. The Pareto distribution has a finite mean only for $\alpha > 1$ and a finite variance only for $\alpha > 2$. For $\alpha = 1.2$ the variance is infinite, so the usual rule that the standard deviation of the sample mean shrinks like $1/\sqrt{n}$ does not apply, and the means converge only very slowly. A large part of the mean $E(X) = 12$ comes from rare, very large values. Most samples of size 5000 do not contain such values, so their mean is too small.
+
 Finally we discuss why one finite sample cannot prove that a generator is correct:
 
-A test on a finite sample checks only a finite number of properties of a finite number of values. 
-Correctness would mean that the whole infinite sequence has the right joint distribution for all tuples, which no finite sample can show. 
-A generator can pass one check and fail another. We see this at LCG 3, which has a flat histogram and RANDU looks fine in one and two dimensions, but both show structure in the right plot. Passing a test only means that we have found no evidence against the generator. 
-The test can also fail by chance for a correct generator and like the Pareto with $\alpha = 1.2$ even the sample mean of a correct generator can be far from the true mean. 
-A finite sample can therefore only show that a generator is wrong, not that it is right.
+A generator can pass one check and fail another. We saw this for LCG 3, which has a flat histogram, and for RANDU, which looks fine in one and two dimensions. Both show structure in a suitable plot. A finite test can also fail by chance for a correct generator: for the Pareto distribution with $\alpha = 1.2$ even the sample mean of a correct generator can be far from the true mean.
 
+A finite sample can therefore only show that a generator is wrong, not that it is right.
 
 # Exercise 4 — The beta distribution: two generators
 
@@ -860,7 +859,7 @@ res
 For Beta(2, 2) the constant is precisely $c = 1.5$, for Beta(5, 3) it is approximately $c = 2.30$ and for Beta(20, 20) it is approximately $c = 5.01$. This means $1.5$ and about $2.3, 5.0$ proposals per accepted value.
 The acceptance rates are approximately $0.67$, $0.43$ and $0.20$ respectively.
 
-When the target distribution becomes more concentrated, the density gets a higher, slimer and concerted peak. The constant $c$ is the height of this peak. So while the peak gets higher, the acceptance rate $1/c$ falls. For Beta(20, 20), about 80% of the uniform proposals are rejected.
+When the target distribution becomes more concentrated, the density gets a higher, slimmer and more concentrated peak. The constant $c$ is the height of this peak. So while the peak gets higher, the acceptance rate $1/c$ falls. For Beta(20, 20), about 80% of the uniform proposals are rejected.
 
 A better proposal has a location and spread similar to those of the target. A good example is a normal distribution truncated to $(0, 1)$ with mean $a/(a+b)$ and the standard deviation of the target. Then $f/g$ is nearly constant, $c$ is close to 1 and most proposals are accepted.
 
@@ -903,11 +902,17 @@ rnorm_bm <- function(n, unif = runif) {
 
 ## Task 3: Acceptance-rejection
 
-In this paragraph, we do acceptance-rejection with a standard Cauchy proposal g(x) = 1/{π(1 + x2)}:
+In this paragraph, we do acceptance-rejection with a standard Cauchy proposal $g(x) = \frac{1}{\pi(1 + x^2)}$.
 
-## a) Generate the Cauchy proposals yourself by inversion, using the cdf $G(x) = 12 + arctan(x)/π$:
+### a) Cauchy proposals by inversion
 
-We set $G(x) = u$ for $u \in (0, 1)$ and solve for $x$:$$\frac{1}{2} + \frac{\arctan(x)}{\pi} = u \iff \arctan(x) = \pi\left(u - \frac{1}{2}\right) \iff G^{-1}(u) = \tan\!\left(\pi\left(u - \frac{1}{2}\right)\right).$$ 
+We set $G(x) = u$ for $u \in (0, 1)$ and solve for $x$:
+
+$$
+\frac{1}{2} + \frac{\arctan(x)}{\pi} = u
+\iff \arctan(x) = \pi\left(u - \frac{1}{2}\right)
+\iff G^{-1}(u) = \tan\!\left(\pi\left(u - \frac{1}{2}\right)\right).
+$$
 For $u \in (0, 1)$ the argument $\pi(u - 1/2)$ lies in $(-\pi/2, \pi/2)$, so $\tan$ is finite. Since `runif()` never returns exactly 0 or 1, no infinite proposals occur.
 
 ```{r rcauchy_inv}
@@ -917,7 +922,7 @@ rcauchy_inv <- function(n) {
 }
 ```
 
-## b) Show that the smallest valid constant is c = p2π/e ≈ 1.52. The lecture used c = 1.6; what do you gain by using the optimal value?
+### b) Smallest valid constant c and the gain over c = 1.6
 
 We need the smallest constant $c$ with $f(x) \le c\,g(x)$ for all $x \in \mathbb{R}$, where $f(x) = \frac{1}{\sqrt{2\pi}} e^{-x^2/2}$ and $g(x) = \frac{1}{\pi(1 + x^2)}$. The smallest valid constant is the maximum of the density ratio
 
@@ -939,7 +944,7 @@ $$
 
 Using $c_{\min}$ instead of $c = 1.6$ increases the acceptance rate $1/c$ from $1/1.6 = 62.5\,\%$ to $1/1.5203 \approx 65.8\,\%$. The expected number of proposals per accepted value falls to $1.520$ from $1.600$. The accepted values are $N(0,1)$ in both cases, so only the efficiency changes, not the distribution.
 
-## c) Write a function rnorm_ar(n) and compare its observed acceptance rate with 1/c.
+### c) Write a function rnorm_ar(n) and compare its observed acceptance rate with 1/c.
 
 We accept a Cauchy proposal $Y$ if $U \le f(Y)/(c\,g(Y)) = \tfrac{1}{2}(1 + Y^2)\exp\{\tfrac{1}{2}(1 - Y^2)\}$. The function returns the acceptance rate as an attribute of the sample. The output below compares it with the theoretical rate $1/c$.
 
@@ -1023,9 +1028,9 @@ n_bench <- 1e6
 # Set seed for reproducibility
 set.seed(42)
 # Benchmark the three methods
-t_inv <- system.time(rnorm_inv(n_bench))["elapsed"]
-t_bm <- system.time(rnorm_bm(n_bench))["elapsed"]
-t_ar <- system.time(rnorm_ar(n_bench))["elapsed"]
+t_inv <- system.time(rnorm_inv(n_bench))[["elapsed"]]
+t_bm <- system.time(rnorm_bm(n_bench))[["elapsed"]]
+t_ar <- system.time(rnorm_ar(n_bench))[["elapsed"]]
 
 # Output elapsed times and relative times
 c(inversion = t_inv, box_muller = t_bm, acc_rej = t_ar)
@@ -1034,7 +1039,7 @@ c(inversion = t_inv, box_muller = t_bm, acc_rej = t_ar) / min(t_inv, t_bm, t_ar)
 
 For $n = 10^6$ inversion needs $0.067$ s, Box–Muller $0.126$ s and acceptance–rejection $0.206$ s. Relative to inversion, Box–Muller is about $1.9$ times and acceptance–rejection about $3.1$ times slower. Inversion is the fastest because `qnorm()` is compiled code and needs one uniform per value. Box–Muller needs `log`, `sqrt`, `sin` and `cos` on two vectors. Acceptance–rejection is the slowest, because about $3$ uniform numbers are needed for each accepted value. Rejected proposals are thrown away.
 
-In conclusion, the Q-Q plots of all three samples follow the diagonal, the means are close to $0$ and the standard deviations close to $1$. The Box–Muller pairs fill a round cloud without visible structure. In terms of speed, inversion is the fastest. Box–Muller is slower and acceptance–rejection is the slowest because many proposals are rejected.
+In conclusion, the Q-Q plots of all three samples follow the diagonal, the means are close to $0$ and the standard deviations close to $1$. The Box–Muller pairs fill a round cloud without visible structure.
 
 ## Task 5: Box–Muller with an LCG versus runif()
 
@@ -1063,7 +1068,7 @@ qqline(z_bm_runif, col = "darkred", lwd = 2, lty = 2)
 par(mfrow = c(1, 1))
 ```
 
-With `runif()` the pairs $(Z_{2i-1}, Z_{2i})$ form a round cloud around the origin point and the Q-Q plot follows the diagonal pretty accurately. The pairs from the LCG show a clear pattern and do not cover the plane evenly. They lie on five curved arms that start at the origin and wind outwards like a spiral, with wide empty areas in between. The plot looks like a five-armed star. The Q-Q plot shows a wavy, step-like curve around the diagonal. The tails do not follow the line. The lower end stops early at about $-3.2$, and one single value of about $8.5$ lies far above the line.
+With `runif()` the pairs $(Z_{2i-1}, Z_{2i})$ form a round cloud around the origin and the Q-Q plot follows the diagonal closely. The pairs from the LCG show a clear pattern and do not cover the plane evenly. They lie on five curved arms that start at the origin and wind outwards like a spiral, with wide empty areas in between. The plot looks like a five-armed star. The Q-Q plot shows a wavy, step-like curve around the diagonal. The tails do not follow the line. The lower end stops early at about $-3.2$, and one single value of about $8.5$ lies far above the line.
 
 ```{r}
 round(c(mean_lcg = mean(z_bm_lcg), mean_runif = mean(z_bm_runif)), 4)
@@ -1072,18 +1077,14 @@ round(c(min_lcg = min(z_bm_lcg), min_runif = min(z_bm_runif)), 4)
 round(c(max_lcg = max(z_bm_lcg), max_runif = max(z_bm_runif)), 4)
 ```
 
-The sample means are $-0.0020$ (LCG) and $-0.0379$ (`runif()`), and the standard deviations are $1.0169$ and $1.0079$. Both samples look fine in these two statistics. For $n = 2000$ the standard error of the mean is about $0.022$ and that of the standard deviation about $0.016$, so all deviations are of the expected size. The problem only shows in the extremes, since the LCG sample ranges from $-3.16$ to $8.49$, while the `runif()` sample ranges from $-4.58$ to $3.47$. The LCG sample has no values below $-3.2$ and above $3.9$ except for a single outlier with a value of $8.49$.
+The sample means are $-0.0020$ (LCG) and $-0.0379$ (`runif()`), and the standard deviations are $1.0169$ and $1.0079$. Both samples look fine in these two statistics. For $n = 2000$ the standard error of the mean is about $0.022$ and that of the standard deviation about $0.016$, so all deviations are of the expected size. The problem only shows in the extremes, since the LCG sample ranges from $-3.16$ to $8.49$, while the `runif()` sample ranges from $-4.58$ to $3.47$. Apart from the single outlier at $8.49$, the LCG sample never exceeds $3.9$ in absolute value.
 
 This is the same effect as for LCG 3 in Exercise 1. The LCG has a full period ($c = 1$ is coprime to 2048 and $4 \mid a - 1$, so the Hull–Dobell conditions hold) and a flat histogram, but successive values $(U_{2i-1}, U_{2i})$ lie on a regular lattice. Box–Muller turns each pair into $R = \sqrt{-2\ln U_1}$ and $\Theta = 2\pi U_2$, so the lattice lines become spirals. With $m = 2048$, $U_1$ only takes the values $k/2048$, so $R$ is at most about $3.9$. The value near $8.5$ comes from $U_1 = 0$, which `rnorm_bm()` replaces by `.Machine$double.eps`. A transformation method can only be as good as the uniform generator under it.
 
-## Task 6
-For non-uniform random draws to actually be trustworthy, both the uniform generator and the transformation step have to pull their weight. On the generator side, a long period or a flat 1D histogram isn't enough on its own: you need fine resolution (a large enough modulus or word length so extreme tail values near 0 and 1 can actually show up) and solid multi-dimensional equidistribution so consecutive d-tuples $(U_i, \dots, U_{i+d-1})$ fill $[0, 1]^d$ evenly instead of getting trapped on hyperplanes or diagonal lattice stripes. At the same time, the transformation has to be mathematically exact (or accurate to machine precision, like qnorm), properly guarded against edge cases like U = 0 inside log or tan and paired with a valid, tight envelope when using acceptance–rejection so your draws stay independent and reasonably fast.
-
-
-## Conclude: what must be true of (i) the uniform generator and (ii) the transformation for the resulting normal random numbers to be trustworthy?
+## Task 6: Conclude: what must be true of (i) the uniform generator and (ii) the transformation for the resulting normal random numbers to be trustworthy?
 
 **(i) The uniform generator.** The numbers $U_1, U_2, \dots$ must behave like independent $U(0,1)$ variables. A long period and a flat histogram are not enough, as LCG 3 in Exercise 1 and the LCG with $m = 2048$ above show. Tuples $(U_i, \dots, U_{i+d-1})$ must fill the unit cube evenly, without lattice lines or planes, as in the RANDU example. The modulus must also be large, so that values close to 0 and 1 can occur and the tails of the normal sample are not cut off.
 
-**(ii) The transformation.** The transformation is just as important and must be carried out exactly. Inversion and Box–Muller are exact formulas and acceptance–rejection needs a valid constant $c$ with $f(x) \le c\,g(x)$ for all $x$. It has to be mathematically exact, for example by guarding against $U = 0$ in $\log(U)$. It must also match the independence its derivation assumes, for example $U_1$ and $U_2$ in Box–Muller.
+**(ii) The transformation.** It must be exact: inversion and Box–Muller are exact formulas, and acceptance–rejection needs a valid constant $c$ with $f(x) \le c\,g(x)$ for all $x$. It must also be numerically safe, for example by guarding against $U = 0$ in $\log(U)$. Finally, it must match the independence its derivation assumes, for example $U_1$ and $U_2$ in Box–Muller.
 
-Both conditions are needed. A very good transformation cannot repair a poor uniform generator, as seen in Ex. 5, Task 5 and a good generator gives wrong results if the transformation is incorrect.
+Both conditions are needed. A very good transformation cannot repair a poor uniform generator, as Task 5 shows, and a good generator gives wrong results if the transformation is incorrect.
